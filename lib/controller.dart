@@ -53,7 +53,7 @@ class SiplyController extends ChangeNotifier {
     timer = Timer.periodic(const Duration(seconds: 20), (_) => notifyListeners());
   }
   Future<void> open(String id, {String? name}) async {
-    owner = id; email = guest ? '' : id == 'google-demo' ? 'demo@example.com' : id;
+    owner = id; email = guest || id == 'google-demo' ? '' : id;
     profile = SiplyProfile(); entries = [];
     final raw = prefs.getString(_key);
     if (raw != null) {
@@ -67,6 +67,7 @@ class SiplyController extends ChangeNotifier {
     } else {
       profile.name = name ?? (guest ? 'Guest' : 'Siply user');
     }
+    if(id=='google-demo' && profile.name=='Google demo user')profile.name='Siply user';
     await prefs.setString('siply.demo.session', id);
     notifyListeners();
   }

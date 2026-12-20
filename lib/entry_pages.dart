@@ -62,13 +62,34 @@ class _AuthPageState extends State<AuthPage> {
     if(working)return;
     if(guest==null&&!(form.currentState?.validate()??false))return;
     if(mode=='reset'&&guest==null){
-      await showDialog<void>(context:context,builder:(_)=>AlertDialog(title:const Text('Reset password'),content:const Text('This is a frontend preview. No email is sent until your team connects Firebase Authentication.'),actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('OK'))]));
-      if(mounted)change('login');return;
+      await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+        title:const Text('Reset password'),
+        content:const Text('Password reset is currently unavailable. No email has been sent.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('OK'))],
+      ));
+      if(mounted)change('login');
+      return;
+    }
+    // Until authentication is integrated, keep the local workflow available
+    // only after the user explicitly agrees; never imply a verified sign-in.
+    if(guest!='guest'){
+      password.clear();
+      confirm.clear();
+      final proceed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text(guest=='google-demo'?'Google sign-in unavailable':'Account sign-in unavailable'),
+        content:const Text('You can continue with a profile stored on this device. No online account will be created or verified, and no password is saved.'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Continue locally')),
+        ],
+      ));
+      if(!mounted||proceed!=true)return;
     }
     setState(()=>working=true);
     try {
-      await widget.controller.open(guest??email.text.trim().toLowerCase(),name:guest=='google-demo'?'Google demo user':guest=='guest'?'Guest':mode=='register'?name.text.trim():null);
-    } catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Unable to open the local preview. Try again.')));}
+      await widget.controller.open(guest??email.text.trim().toLowerCase(),
+        name:guest=='google-demo'?'Siply user':guest=='guest'?'Guest':mode=='register'?name.text.trim():null);
+    } catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Unable to open your profile. Try again.')));}
     finally {if(mounted)setState(()=>working=false);}
   }
   @override Widget build(BuildContext context){
@@ -106,19 +127,72 @@ class _AuthPageState extends State<AuthPage> {
       const SizedBox(height:12),
       FilledButton(onPressed:working?null:()=>enter(),child:Text(registration?'Create account':reset?'Send reset link':'Log in')),
       if(login)...[
-        const SizedBox(height:12),OutlinedButton.icon(onPressed:working?null:()=>enter(guest:'google-demo'),icon:const Text('G',style:TextStyle(fontWeight:FontWeight.w900,fontSize:20,color:Color(0xFF4285F4))),label:const Text('Continue with Google')),
+        const SizedBox(height:12),OutlinedButton.icon(onPressed:working?null:()=>enter(guest:'google-demo'),icon:const GoogleBrandIcon(),label:const Text('Continue with Google')),
         const SizedBox(height:10),OutlinedButton(onPressed:working?null:()=>enter(guest:'guest'),child:const Text('Continue as guest')),
         Wrap(alignment:WrapAlignment.center,crossAxisAlignment:WrapCrossAlignment.center,children:[const Text('Don’t have an account?'),TextButton(onPressed:()=>change('register'),child:const Text('Register now'))]),
       ]else TextButton(onPressed:()=>change('login'),child:const Text('Back to login')),
         ]),
       ),
-      const SizedBox(height:13),
-      Text('Frontend preview • Authentication is simulated. Do not enter a real password.',textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall),
     ])),
     ))));
     })));
 
   }
+}
+
+/// Multicolour Google G, drawn on the original square 18-unit vector grid.
+/// No image asset, package, or network request is needed.
+class GoogleBrandIcon extends StatelessWidget {
+  final double size;
+  const GoogleBrandIcon({super.key,this.size=20});
+  @override Widget build(BuildContext context)=>ExcludeSemantics(
+    child:SizedBox.square(dimension:size,child:const CustomPaint(painter:_GoogleBrandPainter())),
+  );
+}
+class _GoogleBrandPainter extends CustomPainter {
+  const _GoogleBrandPainter();
+  @override void paint(Canvas canvas,Size size){
+    canvas.save();
+    canvas.scale(size.width/18,size.height/18);
+    final paint=Paint()..style=PaintingStyle.fill..isAntiAlias=true;
+    final red=Path()
+      ..moveTo(9,3.5782)
+      ..cubicTo(10.3214,3.5782,11.5077,4.0323,12.4418,4.9232)
+      ..lineTo(15.0236,2.3414)
+      ..cubicTo(13.4632,.8909,11.4259,0,9,0)
+      ..cubicTo(5.4818,0,2.4382,2.0168,.9573,4.9573)
+      ..lineTo(3.9627,7.2891)
+      ..cubicTo(4.6718,5.1614,6.6559,3.5782,9,3.5782)..close();
+    canvas.drawPath(red,paint..color=const Color(0xFFEA4335));
+    final yellow=Path()
+      ..moveTo(3.9627,10.7109)
+      ..cubicTo(3.7827,10.1709,3.6791,9.5941,3.6791,9)
+      ..cubicTo(3.6791,8.4059,3.7827,7.8291,3.9627,7.2891)
+      ..lineTo(.9573,4.9573)
+      ..cubicTo(.3482,6.1732,0,7.5482,0,9)
+      ..cubicTo(0,10.4518,.3482,11.8268,.9573,13.0427)
+      ..lineTo(3.9627,10.7109)..close();
+    canvas.drawPath(yellow,paint..color=const Color(0xFFFBBC05));
+    final green=Path()
+      ..moveTo(9,18)
+      ..cubicTo(11.43,18,13.4673,17.1941,14.9564,15.82)
+      ..lineTo(12.0477,13.5618)
+      ..cubicTo(11.2418,14.1018,10.2109,14.4218,9,14.4218)
+      ..cubicTo(6.6559,14.4218,4.6718,12.8386,3.9627,10.7109)
+      ..lineTo(.9573,13.0427)
+      ..cubicTo(2.4382,15.9832,5.4818,18,9,18)..close();
+    canvas.drawPath(green,paint..color=const Color(0xFF34A853));
+    final blue=Path()
+      ..moveTo(17.64,9.2045)
+      ..cubicTo(17.64,8.5663,17.5827,7.9527,17.4764,7.3636)
+      ..lineTo(9,7.3636)..lineTo(9,10.8454)..lineTo(13.8436,10.8454)
+      ..cubicTo(13.635,11.9704,13.0009,12.9236,12.0477,13.5618)
+      ..lineTo(14.9564,15.82)
+      ..cubicTo(16.6591,14.2523,17.64,11.9445,17.64,9.2045)..close();
+    canvas.drawPath(blue,paint..color=const Color(0xFF4285F4));
+    canvas.restore();
+  }
+  @override bool shouldRepaint(covariant _GoogleBrandPainter oldDelegate)=>false;
 }
 
 class CupChoices extends StatelessWidget {
@@ -156,62 +230,146 @@ class OnboardingPage extends StatefulWidget {
 }
 class _OnboardingPageState extends State<OnboardingPage> {
   int step=0;
+  String? error;
   late final SiplyProfile draft;
   late final TextEditingController height,weight,goal;
+  late final int suggestedGoal;
+  // Schedule values in SiplyProfile must remain usable for the tracking day
+  // and reminders. Track explicit choices separately from those defaults.
+  final Set<String> confirmedTimes={};
+  final SiplyProfile defaults=SiplyProfile();
+
   @override void initState(){
-    super.initState();draft=SiplyProfile.fromMap(widget.controller.profile.toMap());
-    height=TextEditingController(text:draft.height);weight=TextEditingController(text:draft.weight);goal=TextEditingController(text:draft.goal.toString());
+    super.initState();
+    draft=SiplyProfile.fromMap(widget.controller.profile.toMap());
+    suggestedGoal=draft.goal;
+    height=TextEditingController(text:draft.height);
+    weight=TextEditingController(text:draft.weight);
+    goal=TextEditingController(text:draft.goal.toString());
   }
   @override void dispose(){height.dispose();weight.dispose();goal.dispose();super.dispose();}
   void message(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
-  Future<void> next({bool skip=false}) async{
-    if(step==0 && draft.gender.isEmpty&&!skip){message('Choose an option or skip.');return;}
-    if(step==1 && draft.birth.isEmpty&&!skip){message('Choose a date or skip.');return;}
-    if(step==2||step==3){
-      final field=step==2?height:weight;
-      if(!skip&&field.text.trim().isNotEmpty){
-        final value=double.tryParse(field.text);
-        if(value==null||!value.isFinite||value<=0){message('Enter a valid positive number.');return;}
-      }
-      if(step==2)draft.height=skip?'':height.text.trim();
-      if(step==3)draft.weight=skip?'':weight.text.trim();
-    }
-    if(step==7&&draft.exercise.isEmpty&&!skip){message('Choose an option or skip.');return;}
-    if(step==8){final v=parseAmount(goal.text);if(v==null){message('Enter a valid daily goal in mL.');return;}draft.goal=v;}
-    if(step==10){draft.complete=true;widget.controller.profile=draft;await widget.controller.save();return;}
-    setState(()=>step++);
+  void showError(String s)=>setState(()=>error=s);
+  void clearError(){if(error!=null)setState(()=>error=null);}
+
+  String? positiveNumberError(String input,String label){
+    if(input.trim().isEmpty)return 'Please enter your $label.';
+    final value=double.tryParse(input.trim());
+    if(value==null||!value.isFinite||value<=0)return 'Enter a valid positive $label.';
+    return null;
   }
-  Widget options(List<String> list,String selected,ValueChanged<String> onSelect)=>Column(children:list.map((value)=>Padding(padding:const EdgeInsets.only(bottom:10),child:Surface(
-    color:selected==value?SiplyColors.lavenderLight:Colors.white,onTap:()=>setState(()=>onSelect(value)),
-    child:Row(children:[Expanded(child:Text(value,style:Theme.of(context).textTheme.titleMedium)),Icon(selected==value?Icons.check_circle_rounded:Icons.circle_outlined,color:SiplyColors.primary)]),
+
+  String? validateStep(){
+    switch(step){
+      case 0:return draft.gender.isEmpty?'Please select your gender.':null;
+      case 1:
+        final date=DateTime.tryParse(draft.birth);
+        return date==null||date.isAfter(DateTime.now())||date.isBefore(DateTime(1900))
+          ?'Please select a valid birth date.':null;
+      case 2:return positiveNumberError(height.text,'height');
+      case 3:return positiveNumberError(weight.text,'weight');
+      case 4:return !confirmedTimes.contains('wake')?'Please select your wake-up time.':null;
+      case 5:return !confirmedTimes.contains('sleep')?'Please select your sleep time.':null;
+      case 6:return !confirmedTimes.containsAll(['breakfast','lunch','dinner'])
+        ?'Please select all three meal times, or skip for now.':null;
+      case 7:return draft.exercise.isEmpty?'Please select your exercise frequency.':null;
+      case 8:return parseAmount(goal.text)==null?'Enter a valid daily goal in mL.':null;
+      default:return null;
+    }
+  }
+
+  // Skipping a question clears any answer entered on that step. The schedule
+  // falls back to the original app defaults, not a user-confirmed time.
+  void skipStep(){
+    switch(step){
+      case 0:draft.gender='';break;
+      case 1:draft.birth='';break;
+      case 2:height.clear();draft.height='';break;
+      case 3:weight.clear();draft.weight='';break;
+      case 4:
+        confirmedTimes.remove('wake');
+        draft.wake=defaults.wake;draft.reminderStart=defaults.reminderStart;
+        break;
+      case 5:
+        confirmedTimes.remove('sleep');
+        draft.sleep=defaults.sleep;draft.reminderEnd=defaults.reminderEnd;
+        break;
+      case 6:
+        confirmedTimes.removeAll(['breakfast','lunch','dinner']);
+        draft.breakfast=defaults.breakfast;draft.lunch=defaults.lunch;draft.dinner=defaults.dinner;
+        break;
+      case 7:draft.exercise='';break;
+    }
+  }
+
+  Future<void> next({bool skip=false}) async{
+    FocusScope.of(context).unfocus();
+    if(skip&&step<8){
+      setState((){skipStep();error=null;step++;});
+      return;
+    }
+    final issue=validateStep();
+    if(issue!=null){showError(issue);return;}
+    if(step==2)draft.height=height.text.trim();
+    if(step==3)draft.weight=weight.text.trim();
+    if(step==8)draft.goal=parseAmount(goal.text)!;
+    if(step==10){draft.complete=true;widget.controller.profile=draft;await widget.controller.save();return;}
+    setState((){error=null;step++;});
+  }
+  Widget options(List<String> list,String selected,ValueChanged<String> onSelect)=>Column(children:list.map((value)=>Padding(padding:const EdgeInsets.only(bottom:10),child:Semantics(
+    selected:selected==value,
+    child:Surface(
+      color:selected==value?SiplyColors.lavenderLight:Colors.white,
+      onTap:()=>setState((){onSelect(selected==value?'':value);error=null;}),
+      child:Row(children:[Expanded(child:Text(value,style:Theme.of(context).textTheme.titleMedium)),Icon(selected==value?Icons.check_circle_rounded:Icons.circle_outlined,color:SiplyColors.primary)]),
+    ),
   ))).toList());
-  Widget timeField(String label,int current,ValueChanged<int> set)=>ActionRow(icon:Icons.schedule_rounded,title:label,subtitle:fmtTime(context,current),onTap:()async{final t=await chooseTime(context,current);if(t!=null&&mounted)setState(()=>set(t));});
+  Widget timeField(String key,String label,int current,ValueChanged<int> set)=>ActionRow(
+    icon:Icons.schedule_rounded,title:label,
+    subtitle:confirmedTimes.contains(key)?fmtTime(context,current):'Select a time',
+    onTap:()async{
+      final t=await chooseTime(context,current);
+      if(t!=null&&mounted)setState((){set(t);confirmedTimes.add(key);error=null;});
+    },
+  );
   @override Widget build(BuildContext context) {
     final heads=['What is your gender?','When is your birthday?','What is your height?','What is your weight?','When do you wake up?','When do you sleep?','When do you eat?','How often do you exercise?','Your hydration goal','Choose your cup','All set!'];
-    final sub=['Choose the option that suits you.','Used for age and a private birthday greeting only.','Enter your height in centimetres.','Enter your weight in kilograms.','A new tracking day starts at this time.','Reminders can be set around your routine.','Meal times are optional.','Select your usual weekly activity.','Set your own daily tracking target.','Choose the container shown on Home.','Your preferences are ready.'];
+    final sub=['Choose the option that suits you.','Used for age and a private birthday greeting only.','Enter your height in centimetres.','Enter your weight in kilograms.','A new tracking day starts at this time. Skip to use the default.','Reminders can be set around your routine. Skip to use the default.','Select all three meal times, or skip to keep the default schedule.','Select your usual weekly activity.','Review the suggested goal or set your own daily target.','Choose the container shown on Home.','Your preferences are ready.'];
     Widget body;
     switch(step){
       case 0:body=options(['Male','Female','Prefer not to say'],draft.gender,(x)=>draft.gender=x);break;
       case 1:body=ActionRow(icon:Icons.cake_outlined,title:'Birth date',subtitle:draft.birth.isEmpty?'Select a date':shortDate(DateTime.parse(draft.birth)),onTap:()async{
         final now=DateTime.now();final date=await showDatePicker(context:context,initialDate:DateTime.tryParse(draft.birth)??DateTime(now.year-20,now.month,now.day),firstDate:DateTime(1900),lastDate:now);
-        if(date!=null&&mounted)setState(()=>draft.birth=dayKey(date));
+        if(date!=null&&mounted)setState((){draft.birth=dayKey(date);error=null;});
       });break;
-      case 2:body=TextField(controller:height,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Height',suffixText:'cm'));break;
-      case 3:body=TextField(controller:weight,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Weight',suffixText:'kg'));break;
-      case 4:body=timeField('Wake-up time',draft.wake,(x){draft.wake=x;draft.reminderStart=x;});break;
-      case 5:body=timeField('Sleep time',draft.sleep,(x){draft.sleep=x;draft.reminderEnd=x;});break;
-      case 6:body=Column(children:[timeField('Breakfast',draft.breakfast,(x)=>draft.breakfast=x),const SizedBox(height:10),timeField('Lunch',draft.lunch,(x)=>draft.lunch=x),const SizedBox(height:10),timeField('Dinner',draft.dinner,(x)=>draft.dinner=x)]);break;
+      case 2:body=TextField(controller:height,onChanged:(_)=>clearError(),keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Height',suffixText:'cm'));break;
+      case 3:body=TextField(controller:weight,onChanged:(_)=>clearError(),keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Weight',suffixText:'kg'));break;
+      case 4:body=timeField('wake','Wake-up time',draft.wake,(x){draft.wake=x;draft.reminderStart=x;});break;
+      case 5:body=timeField('sleep','Sleep time',draft.sleep,(x){draft.sleep=x;draft.reminderEnd=x;});break;
+      case 6:body=Column(children:[timeField('breakfast','Breakfast',draft.breakfast,(x)=>draft.breakfast=x),const SizedBox(height:10),timeField('lunch','Lunch',draft.lunch,(x)=>draft.lunch=x),const SizedBox(height:10),timeField('dinner','Dinner',draft.dinner,(x)=>draft.dinner=x)]);break;
       case 7:body=options(['Every day','4–6 days per week','1–3 days per week','Occasionally','Never'],draft.exercise,(x)=>draft.exercise=x);break;
       case 8:body=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Surface(color:SiplyColors.blueLight,child:Column(children:[const Icon(Icons.water_drop_rounded,size:42,color:SiplyColors.primary),const SizedBox(height:6),Text('Daily goal',style:Theme.of(context).textTheme.titleMedium),Text('Set your own target',style:Theme.of(context).textTheme.headlineSmall),const SizedBox(height:5),Text('AI recommendations are not connected in this frontend preview.',style:Theme.of(context).textTheme.bodySmall,textAlign:TextAlign.center)])),
-        const SizedBox(height:14),TextField(controller:goal,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Daily goal',suffixText:'mL')),
+        Surface(color:SiplyColors.blueLight,child:Column(children:[
+          const Icon(Icons.auto_awesome_rounded,size:42,color:SiplyColors.primary),
+          const SizedBox(height:6),
+          Text('Suggested daily goal',style:Theme.of(context).textTheme.titleMedium,textAlign:TextAlign.center),
+          Text('${number(suggestedGoal)} mL',style:Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height:5),
+          Text('AI recommendations will use your profile and routine when available. For now, this is a default tracking target.',style:Theme.of(context).textTheme.bodySmall,textAlign:TextAlign.center),
+        ])),
+        const SizedBox(height:14),
+        Text('Prefer a different goal? Enter your own daily target below.',style:Theme.of(context).textTheme.bodySmall),
+        const SizedBox(height:8),
+        TextField(controller:goal,onChanged:(_)=>clearError(),keyboardType:TextInputType.number,decoration:InputDecoration(labelText:'Daily goal',suffixText:'mL',
+          suffixIcon:IconButton(icon:const Icon(Icons.restart_alt_rounded),tooltip:'Use suggested goal',onPressed:(){goal.text=suggestedGoal.toString();clearError();}))),
+
       ]);break;
-      case 9:body=CupChoices(selected:draft.cup,premium:draft.premium,onChoose:(x)=>setState(()=>draft.cup=x),onLocked:()=>message('Premium designs unlock in the Premium preview after setup.'));break;
+      case 9:body=CupChoices(selected:draft.cup,premium:draft.premium,onChoose:(x)=>setState(()=>draft.cup=x),onLocked:()=>message('Premium designs are available in Siply Premium after setup.'));break;
       default:body=Column(children:[const Mascot(size:104),const SizedBox(height:10),Text('${number(draft.goal)} mL daily goal',style:Theme.of(context).textTheme.titleLarge),WaterCup(progress:.52,design:draft.cup,height:200)]);
     }
     return Scaffold(body:SafeArea(child:PageBody(key:ValueKey('ob-$step'),children:[
       Row(children:[
-        IconButton(onPressed:()async{if(step>0)setState(()=>step--);else await widget.controller.logout();},icon:const Icon(Icons.arrow_back_rounded),tooltip:'Back'),
+        IconButton(onPressed:()async{if(step>0)setState((){step--;error=null;});else await widget.controller.logout();},icon:const Icon(Icons.arrow_back_rounded),tooltip:'Back'),
         const Spacer(),Text(step<8?'Step ${step+1} of 8':'Setup ${step-7} of 3',style:Theme.of(context).textTheme.bodySmall),
       ]),
       Row(children:List.generate(8,(i)=>Expanded(child:Container(height:5,margin:const EdgeInsets.only(right:4),decoration:BoxDecoration(color:i<=step?SiplyColors.primary:SiplyColors.border,borderRadius:BorderRadius.circular(5)))))),
@@ -229,7 +387,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
         curve:Curves.easeOutCubic,
         builder:(context,t,child)=>Opacity(opacity:t,child:Transform.translate(offset:Offset(10*(1-t),0),child:child)),
         child:body,
-      ),const SizedBox(height:8),
+      ),
+      if(error!=null)Semantics(liveRegion:true,child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Icon(Icons.error_outline_rounded,size:20,color:Theme.of(context).colorScheme.error),
+        const SizedBox(width:8),
+        Expanded(child:Text(error!,style:Theme.of(context).textTheme.bodyMedium?.copyWith(color:Theme.of(context).colorScheme.error))),
+      ])),
+      const SizedBox(height:8),
       FilledButton(onPressed:()=>next(),child:Text(tr(context,step==10?'Start using Siply':step==8?'Confirm goal':step==9?'Continue':'Next'))),
       if(step<8)OutlinedButton(onPressed:()=>next(skip:true),child:Text(tr(context,'Skip for now'))),
     ])));

@@ -26,7 +26,7 @@ class _SiplyShellState extends State<SiplyShell>{
   void settings()=>open('Settings',(_)=>SettingsPage(c:c,open:open,back:back));
   void fasting()=>open('Fasting settings',(_)=>FastingPage(c:c,done:back));
   void reminders()=>open('Reminders',(_)=>ReminderPage(c:c,done:back));
-  void notifications()=>open('Notifications',(_)=>NotificationsPage(c:c,reminders:reminders,previewSent:previewSent,sendPreview:(){setState(()=>previewSent=true);toast(context,'In-app reminder preview added.');}));
+  void notifications()=>open('Notifications',(_)=>NotificationsPage(c:c,reminders:reminders,previewSent:previewSent,sendPreview:(){setState(()=>previewSent=true);toast(context,'In-app reminder added.');}));
   List<String> get labels=>switch(c.profile.language){
     'ms'=>['Utama','Sejarah','Rekod','Lokasi','Profil'],
     'zh'=>['首页','记录','连续','地点','我的'],

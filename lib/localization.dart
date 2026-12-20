@@ -70,7 +70,7 @@ const _labels=<String,(String,String)>{
   '30-Day Milestone':('Pencapaian 30 hari','30天里程碑'),
   'Cup customisation':('Penyesuaian cawan','自定义水杯'),
   'Customise colours':('Sesuaikan warna','自定义颜色'),
-  'Delete preview data':('Padam data pratonton','删除预览数据'),
+  'Delete local data':('Padam data setempat','删除本地数据'),
   'Ramadan season dates':('Tarikh musim Ramadan','斋月日期'),
   'Fasting starts':('Puasa bermula','斋戒开始'),
   'Fasting ends':('Puasa berakhir','斋戒结束'),

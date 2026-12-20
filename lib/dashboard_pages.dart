@@ -418,7 +418,7 @@ class ProfilePage extends StatelessWidget {
       const Heading('Profile'),
       Surface(child:Row(children:[
         const BrandEmblem(size:75),
-        const SizedBox(width:14),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(c.profile.name,style:Theme.of(context).textTheme.titleLarge),Text(c.profile.premium?'Premium preview':c.guest?'Guest account':'Free account',style:Theme.of(context).textTheme.bodySmall)])),
+        const SizedBox(width:14),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(c.profile.name,style:Theme.of(context).textTheme.titleLarge),Text(c.profile.premium?'Premium access':c.guest?'Guest profile':'Local profile',style:Theme.of(context).textTheme.bodySmall)])),
       ])),
       Surface(color:SiplyColors.blueLight,child:Row(children:[const IconTile(icon:Icons.water_drop_rounded,size:44),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr(context,'Today'),style:Theme.of(context).textTheme.bodySmall),Text('${number(c.total)} / ${number(c.dailyGoal)} mL',style:Theme.of(context).textTheme.titleLarge)]))])),
       Text(tr(context,'This week'),style:Theme.of(context).textTheme.titleLarge),

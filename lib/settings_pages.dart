@@ -41,7 +41,7 @@ class SettingsPage extends StatelessWidget {
         ActionRow(embedded:true,icon:Icons.workspace_premium_outlined,title:'Siply Premium',onTap:()=>go('Siply Premium',(_)=>PremiumPage(c:c))),
         ActionRow(embedded:true,icon:Icons.info_outline_rounded,title:'About Siply',onTap:()=>go('About Siply',(_)=>const AboutPage())),
       ]),
-      ActionRow(icon:Icons.logout_rounded,title:'Log out',subtitle:c.guest?'Leave guest preview':null,onTap:()async{if(await confirmAction(context,'Log out?','Your local preview data remains on this device.','Log out'))await c.logout();}),
+      ActionRow(icon:Icons.logout_rounded,title:'Log out',subtitle:c.guest?'Leave guest session':null,onTap:()async{if(await confirmAction(context,'Log out?','Your saved data remains on this device.','Log out'))await c.logout();}),
     ]);
   }
 }
@@ -88,10 +88,10 @@ class AccountPage extends StatelessWidget{
   const AccountPage({super.key,required this.c});
   @override Widget build(BuildContext context)=>PageBody(children:[
     const Heading('Account management'),
-    ActionRow(icon:Icons.mail_outline_rounded,title:'Email',subtitle:c.email.isEmpty?'Guest session':c.email,trailing:const Icon(Icons.info_outline_rounded,color:SiplyColors.muted)),
-    ActionRow(icon:Icons.lock_outline_rounded,title:'Change password',onTap:()=>showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Authentication preview'),content:const Text('Password management requires your teammate’s Firebase integration. No passwords are stored in this app.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('OK'))]))),
-    const EmptyState(icon:Icons.shield_outlined,title:'Frontend preview',subtitle:'Sign-in and registration create local preview profiles only. They are not secure user accounts.'),
-    OutlinedButton.icon(onPressed:()async{if(await confirmAction(context,'Log out?','Leave this local preview?','Log out'))await c.logout();},icon:const Icon(Icons.logout_rounded),label:const Text('Log out')),
+    ActionRow(icon:Icons.mail_outline_rounded,title:'Email',subtitle:c.email.isEmpty?(c.guest?'Guest session':'Not connected'):c.email,trailing:const Icon(Icons.info_outline_rounded,color:SiplyColors.muted)),
+    ActionRow(icon:Icons.lock_outline_rounded,title:'Change password',onTap:()=>showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Change password'),content:const Text('Password management is currently unavailable. No passwords are stored in this app.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('OK'))]))),
+    const EmptyState(icon:Icons.shield_outlined,title:'On-device profile',subtitle:'Your profile is stored on this device. Online sign-in and account verification are currently unavailable.'),
+    OutlinedButton.icon(onPressed:()async{if(await confirmAction(context,'Log out?','Your saved data remains on this device.','Log out'))await c.logout();},icon:const Icon(Icons.logout_rounded),label:const Text('Log out')),
   ]);
 }
 class GoalPage extends StatefulWidget{
@@ -113,7 +113,7 @@ class _GoalPageState extends State<GoalPage>{
     Surface(color:SiplyColors.blueLight,child:Column(children:[const Icon(Icons.water_drop_outlined,color:SiplyColors.primary,size:40),const SizedBox(height:8),Text('${number(widget.c.profile.goal)} mL',style:Theme.of(context).textTheme.headlineMedium),const Text('Current daily goal')])),
     SegmentedButton<String>(showSelectedIcon:false,segments:const [ButtonSegment(value:'mL',label:Text('mL')),ButtonSegment(value:'L',label:Text('L'))],selected:{unit},onSelectionChanged:(v){if(v.first!=unit)setUnit(v.first);}),
     TextField(controller:goal,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:'Daily goal',suffixText:unit)),
-    const EmptyState(icon:Icons.auto_awesome_outlined,title:'AI recommendation preview',subtitle:'Your team can connect Gemini later. For now, enter your own goal; Siply does not provide medical advice.'),
+    const EmptyState(icon:Icons.auto_awesome_outlined,title:'Personal hydration goal',subtitle:'Choose your own daily target. Siply is not a substitute for medical advice.'),
     FilledButton(onPressed:()async{
       final raw=double.tryParse(goal.text);
       if(raw==null||!raw.isFinite||raw<=0||raw*(unit=='L'?1000:1)>10000){toast(context,'Enter a valid positive goal.');return;}
@@ -161,7 +161,7 @@ class _ReminderPageState extends State<ReminderPage>{
     DropdownButtonFormField<int>(value:interval,decoration:const InputDecoration(labelText:'Interval'),items:const [30,60,90,120,180,240].map((v)=>DropdownMenuItem(value:v,child:Text(v<60?'Every $v min':v%60==0?'Every ${v~/60} hour${v==60?'':'s'}':'Every 90 min'))).toList(),onChanged:(v)=>setState(()=>interval=v??120)),
     Text('Active hours',style:Theme.of(context).textTheme.titleLarge),
     time('Start time',start,(v)=>start=v),time('End time',end,(v)=>end=v),
-    const EmptyState(icon:Icons.notifications_outlined,title:'Notification preview',subtitle:'Reminder preferences are saved locally. Android notification permission and scheduling will be connected by your teammate.'),
+    const EmptyState(icon:Icons.notifications_outlined,title:'Device notifications',subtitle:'Your schedule is saved on this device. System notifications are currently unavailable.'),
     FilledButton(onPressed:()async{
       if(start==end){toast(context,'Choose different start and end times.');return;}
       final p=widget.c.profile;p.reminders=on;p.interval=interval;p.reminderStart=start;p.reminderEnd=end;
@@ -179,16 +179,16 @@ class NotificationsPage extends StatelessWidget{
     final span=(p.reminderEnd-p.reminderStart+1440)%1440;
     final schedule=<int>[for(int i=0;i<span;i+=p.interval.clamp(30,360).toInt())(p.reminderStart+i)%1440];
     return PageBody(children:[
-      const Heading('Notifications',subtitle:'Your reminder preview'),
-      if(previewSent)const ActionRow(icon:Icons.notifications_active_outlined,title:'Siply reminder (demo)',subtitle:'Your planned water break.',trailing:Icon(Icons.check_circle_outline_rounded,color:SiplyColors.primary)),
-      if(!p.reminders)const EmptyState(icon:Icons.notifications_none_rounded,title:'No reminders enabled',subtitle:'Configure reminder preferences to preview scheduled times.')
+      const Heading('Notifications'),
+      if(previewSent)const ActionRow(icon:Icons.notifications_active_outlined,title:'Hydration reminder',subtitle:'Your planned water break.',trailing:Icon(Icons.check_circle_outline_rounded,color:SiplyColors.primary)),
+      if(!p.reminders)const EmptyState(icon:Icons.notifications_none_rounded,title:'No reminders enabled',subtitle:'Configure your reminder preferences to view scheduled times.')
       else ...[
-        Surface(color:SiplyColors.lavenderLight,child:Text(p.isFasting(c.now)?'Fasting is active. Reminder preview is paused.':'Upcoming schedule preview',style:Theme.of(context).textTheme.titleMedium)),
+        Surface(color:SiplyColors.lavenderLight,child:Text(p.isFasting(c.now)?'Fasting is active. Reminders are paused.':'Upcoming reminder schedule',style:Theme.of(context).textTheme.titleMedium)),
         for(final t in schedule.take(8))ActionRow(icon:Icons.schedule_rounded,title:fmtTime(context,t),subtitle:p.fastingMode(c.now)&&inWindow(t,p.fastStart,p.fastEnd)?'Paused during fasting':'Planned water reminder',trailing:const Icon(Icons.notifications_none_rounded,color:SiplyColors.muted)),
       ],
-      OutlinedButton(onPressed:sendPreview,child:const Text('Preview a reminder')),
+      OutlinedButton(onPressed:sendPreview,child:const Text('Send in-app reminder')),
       FilledButton(onPressed:reminders,child:const Text('Reminder settings')),
-      Text('No system notification is sent in this version.',style:Theme.of(context).textTheme.bodySmall),
+      Text('In-app reminders only. System notifications are currently unavailable.',style:Theme.of(context).textTheme.bodySmall),
     ]);
   }
 }
@@ -200,7 +200,7 @@ class LanguagePage extends StatelessWidget{
     const Heading('Language',subtitle:'Choose the display language.'),
     for(final v in [('en','English'),('ms','Bahasa Melayu'),('zh','简体中文')])
       ActionRow(icon:Icons.translate_rounded,title:v.$2,onTap:()async{c.profile.language=v.$1;await c.save();},trailing:Icon(c.profile.language==v.$1?Icons.check_circle_rounded:Icons.circle_outlined,color:SiplyColors.primary)),
-    Text('Main navigation, headings, common controls and native date/time pickers follow this selection. Some detailed content remains in English in this preview.',style:Theme.of(context).textTheme.bodySmall),
+    Text('Main navigation, headings, common controls and native date/time pickers follow this selection. Some detailed content remains in English.',style:Theme.of(context).textTheme.bodySmall),
   ]);
 }
 
@@ -232,7 +232,7 @@ class _CupCustomPageState extends State<CupCustomPage>{
   late String color;
   @override void initState(){super.initState();color=widget.c.profile.cupColor;}
   @override Widget build(BuildContext context)=>PageBody(children:[
-    const Heading('Cup customisation',subtitle:'Premium preview'),
+    const Heading('Cup customisation',subtitle:'Premium designs'),
     if(!widget.c.profile.premium)const EmptyState(icon:Icons.lock_outline_rounded,title:'Premium only',subtitle:'Unlock customisation from Siply Premium.')
     else ...[
       Surface(color:SiplyColors.lavenderLight,child:Center(child:WaterCup(progress:.65,design:widget.c.profile.cup,colorName:color,height:220))),
@@ -246,22 +246,22 @@ class PremiumPage extends StatelessWidget{
   final SiplyController c;
   const PremiumPage({super.key,required this.c});
   @override Widget build(BuildContext context)=>PageBody(children:[
-    const Heading('Siply Premium',subtitle:'Premium feature demonstration'),
+    const Heading('Siply Premium'),
     Surface(color:SiplyColors.lavenderLight,child:Column(children:[
       const Icon(Icons.workspace_premium_rounded,size:46,color:SiplyColors.primaryDark),
       Text('Make it yours',style:Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height:10),Row(children:[Expanded(child:WaterCup(progress:.65,design:'Lavender cup',height:145)),Expanded(child:WaterCup(progress:.65,design:'Mint tumbler',height:145))]),
       const Text('Unlock more cup designs and colours.',textAlign:TextAlign.center),
-      const SizedBox(height:8),Text(c.profile.premium?'Premium preview is active':'Free preview is active',style:const TextStyle(fontWeight:FontWeight.w800,color:SiplyColors.primaryDark)),
+      const SizedBox(height:8),Text(c.profile.premium?'Premium access is active':'Free access is active',style:const TextStyle(fontWeight:FontWeight.w800,color:SiplyColors.primaryDark)),
     ])),
     const ActionRow(icon:Icons.palette_outlined,title:'Custom colours',subtitle:'Choose your favourite water colour',trailing:Icon(Icons.check_rounded,color:SiplyColors.primary)),
     const ActionRow(icon:Icons.local_drink_outlined,title:'Exclusive designs',subtitle:'Additional cups and tumblers',trailing:Icon(Icons.check_rounded,color:SiplyColors.primary)),
     FilledButton(onPressed:()async{
       final p=c.profile;p.premium=!p.premium;
       if(!p.premium){if(p.cup!='Cup'&&p.cup!='Tumbler')p.cup='Cup';p.cupColor='Blue';}
-      await c.save();if(context.mounted)toast(context,p.premium?'Premium preview enabled. No payment taken.':'Free preview enabled.');
-    },child:Text(c.profile.premium?'Return to free preview':'Activate premium preview')),
-    Text('No payment or subscription service is connected.',style:Theme.of(context).textTheme.bodySmall),
+      await c.save();if(context.mounted)toast(context,p.premium?'Premium access enabled on this device.':'Free access enabled.');
+    },child:Text(c.profile.premium?'Return to free':'Enable Premium access')),
+    Text('Premium access is enabled on this device only. No payment is collected.',style:Theme.of(context).textTheme.bodySmall),
   ]);
 }
 
@@ -282,7 +282,7 @@ class _FastingPageState extends State<FastingPage>{
       const Icon(Icons.nights_stay_rounded,color:SiplyColors.primary,size:32),const SizedBox(height:7),Text('Ramadan mode',style:Theme.of(context).textTheme.titleLarge),
       Text(seasonActive?'Ramadan season is active.':'The Ramadan shortcut is visible only during the configured season.',style:Theme.of(context).textTheme.bodySmall),
       const SizedBox(height:10),
-      ActionRow(icon:Icons.calendar_month_outlined,title:'Ramadan season dates',subtitle:seasonStart.isEmpty?'Set start and end dates (demo)':'$seasonStart – $seasonEnd',onTap:()async{
+      ActionRow(icon:Icons.calendar_month_outlined,title:'Ramadan season dates',subtitle:seasonStart.isEmpty?'Set start and end dates':'$seasonStart – $seasonEnd',onTap:()async{
         final now=DateTime.now();final a=DateTime.tryParse(seasonStart),b=DateTime.tryParse(seasonEnd);
         final range=await showDateRangePicker(context:context,firstDate:DateTime(2020),lastDate:DateTime(2100),initialDateRange:a!=null&&b!=null?DateTimeRange(start:a,end:b):DateTimeRange(start:dateOnly(now),end:shiftDay(now,29)));
         if(range!=null&&mounted)setState((){seasonStart=dayKey(range.start);seasonEnd=dayKey(range.end);if(!seasonActive)ramadan=false;});
@@ -292,7 +292,7 @@ class _FastingPageState extends State<FastingPage>{
     Surface(padding:const EdgeInsets.all(5),child:SwitchListTile(title:const Text('Custom fasting'),subtitle:const Text('Available at any time'),value:custom,onChanged:(v)=>setState(()=>custom=v))),
     time('Fasting starts',start,(v)=>start=v),time('Fasting ends',end,(v)=>end=v),
     TextField(controller:goal,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Separate fasting-day goal',suffixText:'mL')),
-    const Text('In fasting mode, new logging and reminder previews are paused during the chosen hours. Disable the mode whenever you need to log. Dates and times are user-configured, not live prayer times.'),
+    const Text('In fasting mode, new logging and reminder scheduling are paused during the chosen hours. Disable the mode whenever you need to log. Dates and times are user-configured, not live prayer times.'),
     FilledButton(onPressed:()async{
       final ml=parseAmount(goal.text);if(ml==null||start==end){toast(context,'Enter a valid goal and different start/end times.');return;}
       final p=widget.c.profile;p.fasting=custom;p.ramadan=ramadan&&seasonActive;p.ramadanStart=seasonStart;p.ramadanEnd=seasonEnd;p.fastStart=start;p.fastEnd=end;p.fastingGoal=ml;
@@ -308,11 +308,11 @@ class PrivacyPage extends StatelessWidget{
     const Heading('Privacy and security'),
     const Surface(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('Your information',style:TextStyle(fontSize:18,fontWeight:FontWeight.w700)),
-      SizedBox(height:8),Text('This frontend uses local preferences to preserve demo profile information and intake entries on the device. No backend, analytics, payment system or external AI service is connected.'),
-      SizedBox(height:12),Text('Birth date is used for age and a private birthday greeting. It is not displayed to other users. Do not enter real sensitive information into this preview.'),
+      SizedBox(height:8),Text('Your profile information and hydration records are stored on this device. Cloud sync, analytics, payments and AI services are not connected.'),
+      SizedBox(height:12),Text('Birth date is used for age and a private birthday greeting. It is not displayed to other users. Avoid entering sensitive information on a shared device.'),
     ])),
-    ActionRow(icon:Icons.delete_forever_outlined,title:'Delete preview data',subtitle:'Remove this local profile and its records',onTap:()async{
-      if(await confirmAction(context,'Delete local preview data?','This removes the current demo profile and its water entries from this device.','Delete data'))await c.clearData();
+    ActionRow(icon:Icons.delete_forever_outlined,title:'Delete local data',subtitle:'Remove this local profile and its records',onTap:()async{
+      if(await confirmAction(context,'Delete local data?','This removes your local profile and water entries from this device.','Delete data'))await c.clearData();
     }),
   ]);
 }
@@ -320,8 +320,7 @@ class AboutPage extends StatelessWidget{
   const AboutPage({super.key});
   @override Widget build(BuildContext context)=>PageBody(children:[
     const Heading('About Siply'),
-    Surface(color:SiplyColors.lavenderLight,child:Column(children:[const Mascot(size:100),Text('Siply',style:Theme.of(context).textTheme.displaySmall),const Text('Version 1.0.0 • Frontend preview')])),
+    Surface(color:SiplyColors.lavenderLight,child:Column(children:[const Mascot(size:100),Text('Siply',style:Theme.of(context).textTheme.displaySmall),const Text('Version 1.0.0')])),
     const Text('Siply is a hydration tracking application designed to help users record water intake, view their daily progress and build consistent hydration habits.'),
-    const Text('This project is a Flutter user interface prototype. Account validation, cloud database, device notifications, AI recommendations and live maps are integration tasks for the project team.'),
   ]);
 }
