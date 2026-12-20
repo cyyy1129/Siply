@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'controller.dart';
 import 'models.dart';
 import 'theme.dart';
@@ -407,6 +408,105 @@ class StreaksPage extends StatelessWidget {
   }
 }
 
+/// Profile photo controls use the existing local account state.
+/// Guests always see the original mascot, without an edit button.
+class _ProfilePhoto extends StatefulWidget{
+  final SiplyController c;
+  const _ProfilePhoto({required this.c});
+  @override State<_ProfilePhoto> createState()=>_ProfilePhotoState();
+}
+
+class _ProfilePhotoState extends State<_ProfilePhoto>{
+  final picker=ImagePicker();
+  bool working=false;
+  SiplyController get c=>widget.c;
+
+  void toast(BuildContext context, String message) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(message)),
+  );
+}
+
+  Future<void> editPhoto() async {
+    if(working||!c.canEditProfilePhoto)return;
+    final owner=c.owner;
+    final action=await showModalBottomSheet<String>(
+      context:context,showDragHandle:true,
+      builder:(sheet)=>SafeArea(child:Column(
+        mainAxisSize:MainAxisSize.min,children:[
+          Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),
+            child:Text('Profile photo',style:Theme.of(sheet).textTheme.titleLarge)),
+          ListTile(leading:const Icon(Icons.photo_library_outlined),
+            title:const Text('Choose from gallery'),
+            onTap:()=>Navigator.pop(sheet,'gallery')),
+          if(c.profilePhoto!=null)ListTile(
+            leading:const Icon(Icons.delete_outline_rounded),
+            title:const Text('Remove photo'),
+            onTap:()=>Navigator.pop(sheet,'remove')),
+          ListTile(leading:const Icon(Icons.close_rounded),
+            title:const Text('Cancel'),onTap:()=>Navigator.pop(sheet)),
+        ],
+      )),
+    );
+    if(!mounted||action==null||c.owner!=owner||!c.canEditProfilePhoto)return;
+    setState(()=>working=true);
+    try{
+      if(action=='remove'){
+        await c.setProfilePhoto(null,expectedOwner:owner);
+      }else{
+        final file=await picker.pickImage(source:ImageSource.gallery,
+          maxWidth:384,maxHeight:384,imageQuality:75,requestFullMetadata:false);
+        if(file==null||!mounted||c.owner!=owner)return;
+        if(await file.length()>512*1024){
+          if(mounted)toast(context,'Please choose a smaller image (up to 512 KB after resizing).');
+          return;
+        }
+        final bytes=await file.readAsBytes();
+        // Validate the image before storing it. This also rejects corrupt files.
+        final buffer=await decodeImageFromList(bytes);
+        buffer.dispose();
+        if(!mounted||c.owner!=owner)return;
+        await c.setProfilePhoto(bytes,expectedOwner:owner);
+      }
+      if(mounted)toast(context,action=='remove'?'Profile photo removed.':'Profile photo updated.');
+    }catch(_){
+      if(mounted)toast(context,'Could not update the photo. Choose a supported image and try again.');
+    }finally{
+      if(mounted)setState(()=>working=false);
+    }
+  }
+
+  @override Widget build(BuildContext context){
+    final photo=c.canEditProfilePhoto?c.profilePhoto:null;
+    final Widget avatar=photo==null
+      ?const BrandEmblem(size:75)
+      :Container(width:75,height:75,padding:const EdgeInsets.all(2),
+        decoration:BoxDecoration(shape:BoxShape.circle,color:Colors.white,
+          border:Border.all(color:SiplyColors.primary.withOpacity(.35))),
+        child:ClipOval(child:Image.memory(photo,fit:BoxFit.cover,
+          gaplessPlayback:true,errorBuilder:(_,__,___)=>const BrandEmblem(size:71))));
+    if(!c.canEditProfilePhoto)return avatar;
+    return Semantics(button:true,label:'Change profile photo',
+      child:Tooltip(message:'Change profile photo',
+        child:InkWell(
+          customBorder:const CircleBorder(),onTap:working?null:editPhoto,
+          child:Stack(clipBehavior:Clip.none,children:[
+            avatar,
+            Positioned(right:0,bottom:0,child:Container(
+              width:28,height:28,alignment:Alignment.center,
+              decoration:BoxDecoration(shape:BoxShape.circle,color:SiplyColors.primaryDark,
+                border:Border.all(color:Colors.white,width:2)),
+              child:working
+                ?const SizedBox(width:13,height:13,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white))
+                :const Icon(Icons.photo_camera_outlined,color:Colors.white,size:15),
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class ProfilePage extends StatelessWidget {
   final SiplyController c;
   final VoidCallback history;
@@ -417,7 +517,7 @@ class ProfilePage extends StatelessWidget {
     return PageBody(children:[
       const Heading('Profile'),
       Surface(child:Row(children:[
-        const BrandEmblem(size:75),
+        _ProfilePhoto(c:c),
         const SizedBox(width:14),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(c.profile.name,style:Theme.of(context).textTheme.titleLarge),Text(c.profile.premium?'Premium access':c.guest?'Guest profile':'Local profile',style:Theme.of(context).textTheme.bodySmall)])),
       ])),
       Surface(color:SiplyColors.blueLight,child:Row(children:[const IconTile(icon:Icons.water_drop_rounded,size:44),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr(context,'Today'),style:Theme.of(context).textTheme.bodySmall),Text('${number(c.total)} / ${number(c.dailyGoal)} mL',style:Theme.of(context).textTheme.titleLarge)]))])),

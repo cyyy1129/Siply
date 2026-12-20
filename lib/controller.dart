@@ -13,6 +13,9 @@ class SiplyController extends ChangeNotifier {
   List<WaterEntry> entries = [];
   String owner = '';
   String email = '';
+  Uint8List? profilePhoto;
+  bool get canEditProfilePhoto => signedIn && !guest;
+  String get _photoKey => 'siply.profilePhoto.$owner';
   Timer? timer;
   bool get signedIn => owner.isNotEmpty;
   bool get guest => owner == 'guest';
@@ -55,6 +58,13 @@ class SiplyController extends ChangeNotifier {
   Future<void> open(String id, {String? name}) async {
     owner = id; email = guest || id == 'google-demo' ? '' : id;
     profile = SiplyProfile(); entries = [];
+    profilePhoto = null;
+    if(canEditProfilePhoto){
+      final encoded=prefs.getString(_photoKey);
+      if(encoded!=null){
+        try{profilePhoto=base64Decode(encoded);}catch(_){}
+      }
+    }
     final raw = prefs.getString(_key);
     if (raw != null) {
       try {
@@ -71,6 +81,25 @@ class SiplyController extends ChangeNotifier {
     await prefs.setString('siply.demo.session', id);
     notifyListeners();
   }
+  /// Local per-profile photo. Firebase Storage and verified user identity
+  /// can replace this storage method during account integration.
+  Future<void> setProfilePhoto(Uint8List? bytes,{required String expectedOwner}) async {
+    if(!canEditProfilePhoto||owner!=expectedOwner){
+      throw StateError('Sign in to change your profile photo.');
+    }
+    if(bytes!=null&&(bytes.isEmpty||bytes.length>512*1024)){
+      throw ArgumentError('Choose a smaller photo.');
+    }
+    final key=_photoKey;
+    final ok=bytes==null?await prefs.remove(key):
+      await prefs.setString(key,base64Encode(bytes));
+    if(!ok)throw StateError('Unable to save profile photo.');
+    // A profile may have been closed while storage was being updated.
+    if(owner!=expectedOwner||!canEditProfilePhoto)return;
+    profilePhoto=bytes;
+    notifyListeners();
+  }
+
   Future<void> save() async {
     if (!signedIn) return;
     profile.dayGoals[todayKey] = dailyGoal;
@@ -97,11 +126,12 @@ class SiplyController extends ChangeNotifier {
   Future<void> logout() async {
     await save();
     await prefs.remove('siply.demo.session');
-    owner='';email='';profile=SiplyProfile();entries=[];notifyListeners();
+    owner='';email='';profile=SiplyProfile();entries=[];profilePhoto=null;notifyListeners();
   }
   Future<void> clearData() async {
+    await prefs.remove(_photoKey);
     await prefs.remove(_key); await prefs.remove('siply.demo.session');
-    owner='';email='';profile=SiplyProfile();entries=[];notifyListeners();
+    owner='';email='';profile=SiplyProfile();entries=[];profilePhoto=null;notifyListeners();
   }
   @override void dispose(){timer?.cancel();super.dispose();}
 }

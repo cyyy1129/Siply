@@ -34,6 +34,11 @@ class _LocatorPageState extends State<LocatorPage> with WidgetsBindingObserver {
   String area='All';
   bool networkAvailable=false,preferOffline=false,locating=false;
   Position? position;
+  StreamSubscription<Position>? locationUpdates;
+  StreamSubscription<ServiceStatus>? locationServices;
+  Timer? firstFixTimer;
+  bool tracking=false;
+  int locationRequest=0;
   String? locationMessage;
   bool tileFailure=false;
   int mapRetry=0;
@@ -55,6 +60,17 @@ class _LocatorPageState extends State<LocatorPage> with WidgetsBindingObserver {
 
   @override void didChangeAppLifecycleState(AppLifecycleState state){
     if(state==AppLifecycleState.resumed&&mapConfigured)checkConnection();
+    // Do not track in the background. Inactive can be a permission dialog.
+    if(state==AppLifecycleState.paused||state==AppLifecycleState.detached||
+        state==AppLifecycleState.hidden){
+      if(tracking)stopLocation();
+    }
+  }
+  @override void didUpdateWidget(covariant LocatorPage oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(oldWidget.active&&!widget.active&&tracking){
+      stopLocation(rebuild:false);
+    }
   }
   void updateConnection(List<ConnectivityResult> results){
     if(!mounted)return;
@@ -70,6 +86,7 @@ class _LocatorPageState extends State<LocatorPage> with WidgetsBindingObserver {
   @override void dispose(){
     WidgetsBinding.instance.removeObserver(this);
     connection?.cancel();
+    cancelLocation();
     search.dispose();
     super.dispose();
   }
@@ -92,33 +109,87 @@ class _LocatorPageState extends State<LocatorPage> with WidgetsBindingObserver {
     setState((){preferOffline=!preferOffline;tileFailure=false;mapRetry++;});
   }
 
+  // The request counter prevents late permission/GPS results from
+  // re-enabling tracking after the user turns it off or leaves the tab.
+  bool currentRequest(int id)=>mounted&&widget.active&&tracking&&id==locationRequest;
+
+  void cancelLocation(){
+    locationRequest++;
+    firstFixTimer?.cancel();
+    firstFixTimer=null;
+    locationUpdates?.cancel();
+    locationUpdates=null;
+    locationServices?.cancel();
+    locationServices=null;
+  }
+
+  void stopLocation({String? message,bool rebuild=true}){
+    cancelLocation();
+    void reset(){
+      tracking=false;
+      locating=false;
+      position=null;
+      locationMessage=message;
+      mapRetry++; // Return the camera to the campus overview.
+    }
+    if(rebuild&&mounted){setState(reset);}else{reset();}
+  }
+
   Future<void> locate() async {
-    if(locating)return;
-    setState((){locating=true;locationMessage=null;position=null;});
+    if(tracking||!widget.active)return;
+    final id=++locationRequest;
+    setState((){tracking=true;locating=true;locationMessage=null;position=null;});
     try{
-      if(!await Geolocator.isLocationServiceEnabled()){
-        if(mounted)setState(()=>locationMessage='Turn on device location services. You can still browse stations.');
+      final enabled=await Geolocator.isLocationServiceEnabled();
+      if(!currentRequest(id))return;
+      if(!enabled){
+        stopLocation(message:'Turn on device location services, then try again.');
         return;
       }
       var permission=await Geolocator.checkPermission();
+      if(!currentRequest(id))return;
       if(permission==LocationPermission.denied||permission==LocationPermission.unableToDetermine){
         permission=await Geolocator.requestPermission();
       }
+      if(!currentRequest(id))return;
       if(permission!=LocationPermission.whileInUse&&permission!=LocationPermission.always){
-        if(mounted)setState(()=>locationMessage='Location permission is unavailable. Enable it in your device or browser settings, or browse stations without it.');
+        stopLocation(message:permission==LocationPermission.deniedForever
+          ?'Location permission is blocked. Allow it in your app settings, then try again.'
+          :'Location permission was not granted. You can still browse stations.');
         return;
       }
-      final result=await Geolocator.getCurrentPosition(locationSettings:const LocationSettings(
-        accuracy:LocationAccuracy.high,timeLimit:Duration(seconds:15),
-      )).timeout(const Duration(seconds:20));
-      if(mounted)setState((){
-        position=result;
-        locationMessage='Distances are approximate, straight-line distances to buildings.';
+      firstFixTimer=Timer(const Duration(seconds:25),(){
+        if(currentRequest(id)&&position==null)setState((){
+          locating=false;
+          locationMessage='Waiting for GPS. Try moving near a window or outdoors. You can stop tracking at any time.';
+        });
       });
+      locationUpdates=Geolocator.getPositionStream(locationSettings:const LocationSettings(
+        accuracy:LocationAccuracy.high,distanceFilter:10,
+      )).listen((result){
+        if(!currentRequest(id))return;
+        firstFixTimer?.cancel();
+        setState((){
+          position=result;
+          locating=false;
+          locationMessage='Live location is on. Distances are approximate, straight-line distances to buildings.';
+        });
+      },onError:(Object error){
+        if(currentRequest(id))stopLocation(message:'Could not obtain your location. Check location services and permissions, then try again.');
+      },onDone:(){
+        if(currentRequest(id))stopLocation(message:'Location updates stopped. Tap Use my location to reconnect.');
+      });
+      // Browsers may not implement the location-service status stream.
+      if(!kIsWeb&&(defaultTargetPlatform==TargetPlatform.android||
+          defaultTargetPlatform==TargetPlatform.iOS)){
+        locationServices=Geolocator.getServiceStatusStream().listen((status){
+          if(currentRequest(id)&&status==ServiceStatus.disabled){
+            stopLocation(message:'Device location was turned off. Turn it on to resume tracking.');
+          }
+        },onError:(Object error){});
+      }
     }catch(_){
-      if(mounted)setState(()=>locationMessage='Could not obtain your location. Check permissions and location services, then try again.');
-    }finally{
-      if(mounted)setState(()=>locating=false);
+      if(currentRequest(id))stopLocation(message:'Could not start location. Check permissions and location services, then try again.');
     }
   }
 
@@ -204,7 +275,8 @@ class _LocatorPageState extends State<LocatorPage> with WidgetsBindingObserver {
               ])),
               ClipRRect(borderRadius:BorderRadius.circular(15),child:SizedBox(height:280,
                 child:liveMap?CampusOsmMap(
-                  key:ValueKey('upm-osm-$area-$mapRetry'),stations:pins,area:area,onSelect:widget.showStation,onTileError:reportTileFailure,
+                  key:ValueKey('upm-osm-$mapRetry'),stations:pins,area:area,
+                  position:position,onSelect:widget.showStation,onTileError:reportTileFailure,
                 ):OfflineCampusMap(stations:pins,onSelect:widget.showStation,onArea:setArea))),
               const SizedBox(height:9),
               Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:Text(
@@ -224,11 +296,21 @@ class _LocatorPageState extends State<LocatorPage> with WidgetsBindingObserver {
                 )),
             ],
           )),
-          OutlinedButton.icon(onPressed:locating?null:locate,
-            icon:locating?const SizedBox(width:17,height:17,child:CircularProgressIndicator(strokeWidth:2)):
-              const Icon(Icons.my_location_rounded),
-            label:Text(locating?'Finding location…':position==null?'Use my location':'Refresh my location')),
+          OutlinedButton.icon(
+            onPressed:tracking?()=>stopLocation():locate,
+            icon:Icon(tracking?Icons.location_off_outlined:Icons.my_location_rounded),
+            label:Text(tracking?'Stop live location':'Use my location')),
+          if(tracking)Surface(child:Row(children:[
+            if(locating)const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2))
+            else Icon(Icons.circle,size:12,color:position==null?SiplyColors.muted:const Color(0xFF2677CF)),
+            const SizedBox(width:10),
+            Expanded(child:Text(position==null?'Waiting for location…':'Live location on',
+              style:const TextStyle(fontWeight:FontWeight.w600))),
+          ])),
           if(locationMessage!=null)Text(locationMessage!,style:Theme.of(context).textTheme.bodySmall),
+          if(position!=null&&!liveMap)const Text(
+            'GPS distances are available offline. Switch to the online map to see your live location pin.',
+            style:TextStyle(color:SiplyColors.muted,fontSize:12)),
           Row(children:[
             Expanded(child:Text(position==null?'Campus stations':'Nearby stations',style:Theme.of(context).textTheme.titleLarge)),
             Text('${visible.length}',style:Theme.of(context).textTheme.bodySmall),
@@ -246,24 +328,75 @@ class _LocatorPageState extends State<LocatorPage> with WidgetsBindingObserver {
   );
 }
 
-class CampusOsmMap extends StatelessWidget{
+class CampusOsmMap extends StatefulWidget{
   final List<Station> stations;
   final String area;
+  final Position? position;
   final ValueChanged<Station> onSelect;
   final VoidCallback onTileError;
   const CampusOsmMap({super.key,required this.stations,required this.area,
-    required this.onSelect,required this.onTileError});
+    this.position,required this.onSelect,required this.onTileError});
+  @override State<CampusOsmMap> createState()=>_CampusOsmMapState();
+}
+
+class _CampusOsmMapState extends State<CampusOsmMap>{
+  final mapController=MapController();
+  bool ready=false,followUser=true;
+  LatLng? get userPoint{
+    final p=widget.position;
+    return p==null?null:LatLng(p.latitude,p.longitude);
+  }
+  void recenter({bool first=false}){
+    final point=userPoint;
+    if(!ready||point==null)return;
+    mapController.move(point,first?16.5:mapController.camera.zoom);
+  }
+  LatLng get campusCenter=>switch(widget.area){
+    'Kolej Canselor'=>const LatLng(2.9951,101.7100),
+    'FSKTM'=>const LatLng(2.999613,101.7103529),
+    _=>const LatLng(2.9971,101.7100),
+  };
+  double get campusZoom=>widget.area=='All'?15.8:17.1;
+  void showCampus(){
+    followUser=false;
+    if(ready)mapController.move(campusCenter,campusZoom);
+  }
+  @override void didUpdateWidget(covariant CampusOsmMap oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(widget.area!=oldWidget.area){
+      followUser=false;
+      WidgetsBinding.instance.addPostFrameCallback((_){
+        if(mounted)showCampus();
+      });
+    }else if(widget.position!=null&&widget.position!=oldWidget.position&&followUser){
+      final first=oldWidget.position==null;
+      WidgetsBinding.instance.addPostFrameCallback((_){
+        if(mounted&&followUser)recenter(first:first);
+      });
+    }
+  }
+  @override void dispose(){
+    ready=false;
+    mapController.dispose();
+    super.dispose();
+  }
   @override Widget build(BuildContext context){
-    final center=switch(area){
-      'Kolej Canselor'=>const LatLng(2.9951,101.7100),
-      'FSKTM'=>const LatLng(2.999613,101.7103529),
-      _=>const LatLng(2.9971,101.7100),
-    };
     return Stack(children:[
       Positioned.fill(child:FlutterMap(
+        mapController:mapController,
         options:MapOptions(
-          initialCenter:center,initialZoom:area=='All'?15.8:17.1,
-          minZoom:13,maxZoom:19,
+          initialCenter:userPoint??campusCenter,
+          initialZoom:userPoint!=null?16.5:campusZoom,
+          minZoom:3,maxZoom:19,
+          onMapReady:(){
+            ready=true;
+            WidgetsBinding.instance.addPostFrameCallback((_){
+              if(mounted&&followUser&&userPoint!=null)recenter(first:true);
+            });
+          },
+          onPositionChanged:(_,hasGesture){
+            if(hasGesture)followUser=false;
+          },
           interactionOptions:const InteractionOptions(
             flags:InteractiveFlag.all & ~InteractiveFlag.rotate,
           ),
@@ -274,10 +407,10 @@ class CampusOsmMap extends StatelessWidget{
             userAgentPackageName:'com.siply.siply',
             maxNativeZoom:19,
             panBuffer:0,
-            errorTileCallback:(_,__,___)=>onTileError(),
+            errorTileCallback:(_,__,___)=>widget.onTileError(),
           ),
           MarkerLayer(markers:[
-            for(final s in stations)Marker(
+            for(final s in widget.stations)Marker(
               point:LatLng(s.latitude!,s.longitude!),
               width:42,height:42,
               child:Semantics(
@@ -289,15 +422,41 @@ class CampusOsmMap extends StatelessWidget{
                     elevation:3,shape:const CircleBorder(side:BorderSide(color:Colors.white,width:2)),
                     child:InkWell(
                       key:ValueKey('osm-pin-${s.id}'),
-                      customBorder:const CircleBorder(),onTap:()=>onSelect(s),
+                      customBorder:const CircleBorder(),onTap:()=>widget.onSelect(s),
                       child:const Center(child:Icon(Icons.water_drop_rounded,color:Colors.white,size:22)),
                     ),
                   ),
                 ),
               ),
             ),
+            if(userPoint!=null)Marker(
+              point:userPoint!,width:38,height:38,
+              child:Semantics(label:'Your live location',
+                child:Tooltip(message:'Your live location',child:Container(
+                  decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0x332677CF),
+                    border:Border.all(color:const Color(0x662677CF))),
+                  alignment:Alignment.center,
+                  child:Container(width:18,height:18,decoration:BoxDecoration(
+                    shape:BoxShape.circle,color:const Color(0xFF2677CF),
+                    border:Border.all(color:Colors.white,width:3),
+                    boxShadow:const [BoxShadow(color:Color(0x33000000),blurRadius:3)],
+                  )),
+                )),
+              ),
+            ),
           ]),
         ],
+      )),
+      if(userPoint!=null)Positioned(top:8,right:8,child:Material(
+        color:Colors.white,elevation:2,borderRadius:BorderRadius.circular(12),
+        child:Column(mainAxisSize:MainAxisSize.min,children:[
+          IconButton(tooltip:'Centre on my location',
+            icon:const Icon(Icons.my_location_rounded,color:Color(0xFF2677CF)),
+            onPressed:(){followUser=true;recenter(first:true);}),
+          IconButton(tooltip:'Return to campus',
+            icon:const Icon(Icons.school_outlined,color:SiplyColors.primaryDark),
+            onPressed:showCampus),
+        ]),
       )),
       // The map attribution must remain visible, including on a small screen.
       Positioned(right:0,bottom:0,child:Material(
