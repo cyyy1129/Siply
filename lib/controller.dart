@@ -52,6 +52,98 @@ class SiplyController extends ChangeNotifier {
     if (previous != null && previous.isNotEmpty) await open(previous);
     timer = Timer.periodic(const Duration(seconds: 20), (_) => notifyListeners());
   }
+
+// MOCK DATA WATER ENTRIES
+
+Future<void> loadGuestDemoData() async {
+  if (!guest) return;
+
+  // Prevent duplicate demo records
+  if (entries.any((e) => e.id.startsWith('demo_v2_'))) return;
+
+  final p = profile;
+  final now = DateTime.now();
+
+  // 1. Demo profile
+  p.name = 'Siply Demo User';
+  p.gender = 'Prefer not to say';
+  p.birth = '2002-05-15';
+  p.height = '165';
+  p.weight = '60';
+  p.exercise = '1–3 days per week';
+  p.complete = true;
+
+  // 2. Hydration goals
+  p.goal = 2000;
+  p.fastingGoal = 1800;
+
+  // 3. Daily routine
+  p.wake = 450;
+  p.sleep = 1380;
+  p.breakfast = 480;
+  p.lunch = 780;
+  p.dinner = 1140;
+
+  // 4. Reminder preferences
+  p.reminders = true;
+  p.interval = 120;
+  p.reminderStart = 450;
+  p.reminderEnd = 1380;
+
+  // 5. Fasting preferences (configured but switched off)
+  p.fasting = false;
+  p.ramadan = false;
+  p.fastStart = 350;
+  p.fastEnd = 1150;
+
+  // 6. Cup design and premium preview
+  p.premium = true;
+  p.cup = 'Lavender cup';
+  p.cupColor = 'Lavender';
+
+  // 7. Seven days of hydration history
+  final trackingToday = today;
+  const amounts = [250, 300, 500, 250, 350];
+
+  for (int dayOffset = 0; dayOffset < 7; dayOffset++) {
+    final date = shiftDay(trackingToday, -dayOffset);
+    final key = dayKey(date);
+
+    p.checkIns.add(key);
+    p.dayGoals[key] = p.goal;
+
+    for (int i = 0; i < amounts.length; i++) {
+      DateTime at;
+
+      if (dayOffset == 0) {
+        // Today's records are always in the past
+        at = now.subtract(Duration(minutes: (5 - i) * 10));
+      } else {
+        at = DateTime(
+          date.year,
+          date.month,
+          date.day,
+          9 + (i * 2),
+          0,
+        );
+      }
+
+      entries.add(
+        WaterEntry(
+          id: 'demo_v2_${key}_$i',
+          ml: amounts[i],
+          at: at,
+          day: dayKey(trackingDay(at, p.wake)),
+        ),
+      );
+    }
+  }
+
+  entries.sort((a, b) => b.at.compareTo(a.at));
+
+  await save();
+}
+
   Future<void> open(String id, {String? name}) async {
     owner = id; email = guest ? '' : id == 'google-demo' ? 'demo@example.com' : id;
     profile = SiplyProfile(); entries = [];
@@ -67,6 +159,12 @@ class SiplyController extends ChangeNotifier {
     } else {
       profile.name = name ?? (guest ? 'Guest' : 'Siply user');
     }
+
+//GUEST ACC SHOW MOCK DATA
+    if (guest) {
+  await loadGuestDemoData();
+}
+
     await prefs.setString('siply.demo.session', id);
     notifyListeners();
   }
