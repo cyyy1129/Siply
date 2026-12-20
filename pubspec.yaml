@@ -1,0 +1,25 @@
+name: siply
+description: Siply - interactive Flutter frontend for hydration tracking.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  shared_preferences: ^2.3.5
+  flutter_map: ^8.2.2
+  latlong2: ^0.9.1
+  geolocator: ^13.0.4
+  connectivity_plus: ^6.1.4
+  url_launcher: ^6.3.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/upm_water_stations.json
