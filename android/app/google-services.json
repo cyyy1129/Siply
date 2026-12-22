@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "97056981551",
+    "project_id": "siply-b5bfb",
+    "storage_bucket": "siply-b5bfb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:97056981551:android:992d7faea75ec8bb383cda",
+        "android_client_info": {
+          "package_name": "com.example.siply"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDW8ww1QQ2MnWZGhIqQLtCxXCbAnDleqgg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
