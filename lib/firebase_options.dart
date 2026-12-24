@@ -4,7 +4,6 @@ import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 
-
 /// Default [FirebaseOptions] for use with your Firebase apps.
 ///
 /// Example:
@@ -55,7 +54,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDW8ww1QQ2MnWZGhIqQLtCxXCbAnDleqgg',
-    appId: '1:97056981551:android:992d7faea75ec8bb383cda',
+    appId: '1:97056981551:android:7da57a0134cc9008383cda',
     messagingSenderId: '97056981551',
     projectId: 'siply-b5bfb',
     storageBucket: 'siply-b5bfb.firebasestorage.app',
