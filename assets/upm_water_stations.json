@@ -1,0 +1,123 @@
+[
+  {
+    "id": "kc-murni",
+    "title": "Block Murni",
+    "area": "Kolej Canselor",
+    "latitude": 2.995411,
+    "longitude": 101.710011,
+    "locationStatus": "building",
+    "reported": true,
+    "source": "https://kc.upm.edu.my/lokasi",
+    "description": "Refill station reported at this residential block. Exact floor and dispenser position have not been verified."
+  },
+  {
+    "id": "kc-malinja",
+    "title": "Block Malinja",
+    "area": "Kolej Canselor",
+    "latitude": 2.995117,
+    "longitude": 101.709468,
+    "locationStatus": "building",
+    "reported": true,
+    "source": "https://kc.upm.edu.my/lokasi",
+    "description": "Refill station reported at this residential block. Exact floor and dispenser position have not been verified."
+  },
+  {
+    "id": "kc-masria",
+    "title": "Block Masria",
+    "area": "Kolej Canselor",
+    "latitude": 2.995429,
+    "longitude": 101.709189,
+    "locationStatus": "building",
+    "reported": true,
+    "source": "https://kc.upm.edu.my/lokasi",
+    "description": "Refill station reported at this residential block. Exact floor and dispenser position have not been verified."
+  },
+  {
+    "id": "kc-mahsuri",
+    "title": "Block Mahsuri",
+    "area": "Kolej Canselor",
+    "latitude": 2.995684,
+    "longitude": 101.709517,
+    "locationStatus": "building",
+    "reported": true,
+    "source": "https://kc.upm.edu.my/lokasi",
+    "description": "Refill station reported at this residential block. Exact floor and dispenser position have not been verified."
+  },
+  {
+    "id": "kc-keranji",
+    "title": "Block Keranji",
+    "area": "Kolej Canselor",
+    "latitude": 2.994531,
+    "longitude": 101.710149,
+    "locationStatus": "building",
+    "reported": true,
+    "source": "https://kc.upm.edu.my/lokasi",
+    "description": "Refill station reported at this residential block. Exact floor and dispenser position have not been verified."
+  },
+  {
+    "id": "kc-delima",
+    "title": "Block Delima",
+    "area": "Kolej Canselor",
+    "latitude": 2.994918,
+    "longitude": 101.710236,
+    "locationStatus": "building",
+    "reported": true,
+    "source": "https://kc.upm.edu.my/lokasi",
+    "description": "Refill station reported at this residential block. Exact floor and dispenser position have not been verified."
+  },
+  {
+    "id": "kc-salak",
+    "title": "Block Salak",
+    "area": "Kolej Canselor",
+    "latitude": 2.994608,
+    "longitude": 101.710706,
+    "locationStatus": "building",
+    "reported": true,
+    "source": "https://kc.upm.edu.my/lokasi",
+    "description": "Refill station reported at this residential block. Exact floor and dispenser position have not been verified."
+  },
+  {
+    "id": "kc-cermai",
+    "title": "Block Cermai",
+    "area": "Kolej Canselor",
+    "latitude": 2.995029,
+    "longitude": 101.710744,
+    "locationStatus": "building",
+    "reported": true,
+    "source": "https://kc.upm.edu.my/lokasi",
+    "description": "Refill station reported at this residential block. Exact floor and dispenser position have not been verified."
+  },
+  {
+    "id": "kc-cafe",
+    "title": "Kolej Canselor Café",
+    "area": "Kolej Canselor",
+    "latitude": 2.99506,
+    "longitude": 101.70885,
+    "locationStatus": "building",
+    "reported": true,
+    "source": null,
+    "description": "Refill station reported at the café. The marker is an approximate café position based on the OpenStreetMap food icon identified by a project member. Exact dispenser position is not verified."
+  },
+  {
+    "id": "fsktm",
+    "title": "Faculty of Computer Science and Information Technology",
+    "area": "FSKTM",
+    "latitude": 2.999613,
+    "longitude": 101.7103529,
+    "locationStatus": "building",
+    "reported": true,
+    "source": "https://fsktm.upm.edu.my/lokasi",
+    "description": "Refill station reported at FSKTM. The marker indicates the faculty location, not a confirmed dispenser or floor."
+  },
+  {
+    "id": "kc-msn",
+    "title": "Block MSN",
+    "area": "Kolej Canselor",
+    "latitude": 2.99554,
+    "longitude": 101.71076,
+    "locationStatus": "building",
+    "reported": true,
+    "source": "https://kc.upm.edu.my/kemudahan/students_residential_college-9486",
+    "description": "MSN residential block identified by a project member on the campus map. Included based on the report of refill stations at every Kolej Canselor block. Approximate building position; exact dispenser position and availability still need on-site verification."
+  }
+]
